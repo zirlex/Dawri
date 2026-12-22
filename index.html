@@ -44,15 +44,16 @@ const pick=l=>{try{localStorage.setItem('dawri-lang',l)}catch(e){}location.reloa
 const EN={"Échec : ": "Failed: ", "Salon introuvable": "Shop not found", "Ouvert": "Open", "Fermé": "Closed", "en attente": "waiting", "coiffés": "served", "min environ": "min approx.", "Sièges": "Chairs", "C’est votre tour !": "Your turn!", "Avant vous : ": "Ahead of you: ", "Annuler": "Cancel", "Votre nom": "Your name", "Réserver le siège choisi": "Book selected chair", "Bientôt votre tour": "Your turn is near", "Confirmez votre e-mail puis connectez-vous": "Confirm your email, then sign in", "Espace coiffeur": "Barber sign in", "Mot de passe": "Password", "Connexion": "Sign in", "Créer un compte (14 jours gratuits)": "Create account (14 days free)", "Nom du salon": "Shop name", "Créer le salon": "Create shop", "Abonnement jusqu’au ": "Subscription valid until ", "Renouveler": "Renew", "Abonnement expiré, réservations suspendues.": "Subscription expired, booking is paused.", "min": "min", "En cours : ": "Now: ", "Suivant": "Finish and call next", "Retirer": "Remove", "Client sur place": "Walk-in name", "Ajouter": "Add", "Minutes par coupe": "Minutes per cut", "Fermer": "Close shop", "Ouvrir": "Open shop", "Imprimez ce code pour le salon": "Print this code for your shop", "Déconnexion": "Sign out", "Dawri": "Dawri"};
 const L=(a,f)=>lang==='ar'?a:lang==='fr'?f:EN[f]||f;
 const err=r=>{if(r.error)alert(L('تعذّرت العملية: ','Échec : ')+r.error.message);return r};
-function usePoll(fn,deps){const [v,set]=S();const load=async()=>{const r=await fn();if(!r.error)set(r.data)};E(()=>{load();const i=setInterval(load,5000);return()=>clearInterval(i)},deps);return[v,load]}
+function usePoll(fn,deps){const [v,set]=S(),[bad,setBad]=S('');const load=async()=>{try{const r=await fn();if(r.error)setBad(r.error.message);else{setBad('');set(r.data)}}catch(e){setBad(String(e.message||e))}};E(()=>{load();const i=setInterval(load,3000);document.addEventListener('visibilitychange',load);return()=>{clearInterval(i);document.removeEventListener('visibilitychange',load)}},deps);return[v,load,bad]}
 const Stats=({a})=>h`<div class="stats">${a.map(([n,l])=>h`<div class="stat" key=${l}><b key=${n}>${n}</b><span>${l}</span></div>`)}</div>`;
 function Customer(){
 const key='ticket-'+slug;const [id,setId]=S(()=>localStorage.getItem(key)),[name,setN]=S(''),[phone,setP]=S(''),[seat,setSeat]=S(null),told=useRef(false);
-const [s,load]=usePoll(()=>db.rpc('shop_state',{p_slug:slug,p_ticket:id}),[id]);
+const [s,load,bad]=usePoll(()=>db.rpc('shop_state',{p_slug:slug,p_ticket:id}),[id]);
 const m=s&&s.mine,active=m&&(m.status==='waiting'||m.status==='serving');
-E(()=>{if(active&&m.ahead<=1&&!told.current){told.current=true;navigator.vibrate&&navigator.vibrate(400);window.Notification&&Notification.permission==='granted'&&new Notification(L('اقترب دورك','Bientôt votre tour'))}},[s]);
-if(s===undefined)return h`<p>…</p>`;if(!s)return h`<p>${L('المحل غير موجود','Salon introuvable')}</p>`;
-const book=async()=>{window.Notification&&Notification.requestPermission();const r=err(await db.rpc('book',{p_slug:slug,p_name:name,p_phone:phone.replace(/\s/g,''),p_seat:seat}));if(r.data){localStorage.setItem(key,r.data);told.current=false;setId(r.data);setSeat(null)}};
+E(()=>{if(active&&m.ahead<=1&&!told.current){told.current=true;navigator.vibrate&&navigator.vibrate(400);try{window.Notification&&Notification.permission==='granted'&&new Notification(L('اقترب دورك','Bientôt votre tour'))}catch(e){}}},[s]);
+if(s===undefined)return h`<p>${bad||'…'}</p>`;if(!s)return h`<p>${L('المحل غير موجود','Salon introuvable')}</p>`;
+const book=async()=>{try{window.Notification&&Notification.requestPermission()}catch(e){}
+const r=err(await db.rpc('book',{p_slug:slug,p_name:name,p_phone:phone.replace(/\s/g,''),p_seat:seat}));if(r.data){localStorage.setItem(key,r.data);told.current=false;setId(r.data);setSeat(null)}};
 const ahead=active?m.ahead:s.seats.length+s.serving;
 return h`<h2>${s.name} (${s.open?L('مفتوح','Ouvert'):L('مغلق','Fermé')})</h2><${Stats} a=${[[s.seats.length,L('في الانتظار','en attente')],[s.done,L('حلقوا اليوم','coiffés')],[ahead*s.mins,L('دقيقة تقريباً','min environ')]]}/>
 <h2>${L('كراسي القاعة','Sièges')}</h2><div class="seats">${[0,1,2,3,4,5,6,7].map(i=>{const t=s.seats.includes(i);return h`<button key=${i} disabled=${t||active||!s.open} class=${'seat '+(active&&m.status==='waiting'&&m.seat===i?'mine':t?'taken':seat===i?'on':'')} onClick=${()=>setSeat(i)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10a2 2 0 012 2v8H5V4a2 2 0 012-2zM3 10h2v4h14v-4h2v7H3zM11 17h2v3h4v2H7v-2h4z"/></svg>${i+1}</button>`})}</div>
@@ -62,15 +63,15 @@ function Auth(){const [email,setE]=S(''),[password,setW]=S('');
 const go=async up=>{const r=err(await db.auth[up?'signUp':'signInWithPassword']({email,password}));if(up&&!r.error&&!r.data.session)alert(L('أكّد بريدك الإلكتروني ثم ادخل','Confirmez votre e-mail puis connectez-vous'))};
 return h`<div class="box"><h2>${L('دخول الحلاق','Espace coiffeur')}</h2><input type="email" placeholder="Email" onChange=${e=>setE(e.target.value)}/><input type="password" placeholder=${L('كلمة السر','Mot de passe')} onChange=${e=>setW(e.target.value)}/><button class="main" onClick=${()=>go(false)}>${L('دخول','Connexion')}</button><button class="main" onClick=${()=>go(true)}>${L('إنشاء حساب (14 يوماً مجاناً)','Créer un compte (14 jours gratuits)')}</button></div>`}
 function Dashboard(){
-const [d,load]=usePoll(async()=>{const s=await db.from('shops').select('*').maybeSingle();if(s.error||!s.data)return{error:s.error,data:null};const day=new Date().toLocaleDateString('en-CA',{timeZone:s.data.tz});const t=await db.from('tickets').select('*').eq('day',day).order('created_at');return{error:t.error,data:{shop:s.data,t:t.data,day}}},[]);
+const [d,load,bad]=usePoll(async()=>{const s=await db.from('shops').select('*').maybeSingle();if(s.error||!s.data)return{error:s.error,data:null};const day=new Date().toLocaleDateString('en-CA',{timeZone:s.data.tz});const t=await db.from('tickets').select('*').eq('day',day).order('created_at');return{error:t.error,data:{shop:s.data,t:t.data,day}}},[]);
 const [name,setN]=S(''),[sl,setSl]=S(''),[walk,setW]=S(''),qr=useRef(),s=d&&d.shop,url=s&&location.origin+location.pathname+'?shop='+s.slug;
 E(()=>{if(url&&qr.current&&!qr.current.firstChild)new QRCode(qr.current,{text:url,width:180,height:180})});
 const run=async q=>{err(await q);load()};
-if(d===undefined)return h`<p>…</p>`;
+if(d===undefined)return h`<p>${bad||'…'}</p>`;
 if(!s)return h`<div class="box"><input placeholder=${L('اسم المحل','Nom du salon')} onChange=${e=>setN(e.target.value)}/><input dir="ltr" placeholder="salon-ali" onChange=${e=>setSl(e.target.value.toLowerCase())}/><button class="main" onClick=${()=>run(db.from('shops').insert({name,slug:sl}))}>${L('إنشاء المحل','Créer le salon')}</button></div>`;
 const w=d.t.filter(t=>t.status==='waiting'),now=d.t.find(t=>t.status==='serving'),paid=s.paid_until>=d.day;
 const free=[0,1,2,3,4,5,6,7].find(i=>!w.some(t=>t.seat===i));
-return h`<h2>${s.name}</h2><p>${L('الاشتراك صالح حتى ','Abonnement jusqu’au ')+s.paid_until} ${CONFIG.payLink&&h`<a href=${CONFIG.payLink}>${L('تجديد','Renouveler')}</a>`}</p>
+return h`${bad&&h`<div class="box" role="alert">${bad}</div>`}<h2>${s.name}</h2><button onClick=${load}>↻</button><p>${L('الاشتراك صالح حتى ','Abonnement jusqu’au ')+s.paid_until} ${CONFIG.payLink&&h`<a href=${CONFIG.payLink}>${L('تجديد','Renouveler')}</a>`}</p>
 ${!paid&&h`<div class="box">${L('انتهى الاشتراك، الحجز متوقف.','Abonnement expiré, réservations suspendues.')}</div>`}
 <${Stats} a=${[[w.length,L('في الانتظار','en attente')],[d.t.filter(t=>t.status==='done').length,L('حلقوا اليوم','coiffés')],[w.length*s.mins,L('دقيقة','min')]]}/>
 <div class="box"><p>${L('الآن: ','En cours : ')+(now?now.name:'—')}</p><button class="main" onClick=${()=>run(db.rpc('call_next'))}>${L('إنهاء واستدعاء التالي','Suivant')}</button></div>
