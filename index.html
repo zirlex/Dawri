@@ -1,8 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>دوري | Dawri</title>
-<meta name="claude:search" content="A barbershop queue app prototype. Customers see who is waiting, the estimated wait and reserve a chair; the barber calls the next customer and adds walk-ins. Arabic and French.">
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dawri</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;800&family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#12131a;--card:#0e0f15;--blue:#66a3ff;--fg:#eef0f7;--mut:#a4a9ba;--line:#ffffff1a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -29,14 +26,14 @@ input{width:100%;margin-top:10px}.main{width:100%;margin-top:12px;background:var
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
 <script>
-const {useState:S,useEffect:E,createElement}=React,h=htm.bind(createElement);
-const T={
-en:{"app": "Dawri", "cust": "Customer", "barber": "Barber", "wait": "waiting", "done": "served today", "eta": "min approx.", "room": "Chairs", "free": "Free", "name": "Your name", "pick": "Pick a free chair", "book": "Book this chair", "you": "You", "before": "People ahead of you:", "turn": "Your turn! Take the barber chair", "cancel": "Cancel", "now": "In the barber chair", "next": "Finish and call next", "walk": "Add a walk-in", "add": "Add", "open": "Shop open", "closed": "Shop closed", "mins": "Minutes per cut", "list": "Waiting list", "none": "Nobody", "rm": "Remove", "demo": "Demo version: data is saved on this device only."},
-ar:{app:'دوري',cust:'الزبون',barber:'الحلاق',wait:'في الانتظار',done:'حلقوا اليوم',eta:'دقيقة تقريباً',room:'كراسي القاعة',free:'فارغ',name:'اسمك',pick:'اختر كرسياً فارغاً',book:'احجز الكرسي',you:'أنت',before:'عدد الأشخاص قبلك:',turn:'حان دورك! تفضل إلى كرسي الحلاقة',cancel:'إلغاء الحجز',now:'على كرسي الحلاقة',next:'إنهاء واستدعاء التالي',walk:'إضافة زبون حاضر',add:'إضافة',open:'المحل مفتوح',closed:'المحل مغلق',mins:'دقائق لكل حلاقة',list:'قائمة الانتظار',none:'لا أحد',rm:'حذف',demo:'نسخة تجريبية: البيانات محفوظة على هذا الجهاز فقط.'},
-fr:{app:'Dawri',cust:'Client',barber:'Coiffeur',wait:'en attente',done:'coiffés aujourd’hui',eta:'min environ',room:'Sièges du salon',free:'Libre',name:'Votre nom',pick:'Choisissez un siège libre',book:'Réserver le siège',you:'Vous',before:'Personnes avant vous :',turn:'C’est votre tour ! Passez au fauteuil',cancel:'Annuler',now:'Au fauteuil',next:'Terminer et appeler le suivant',walk:'Ajouter un client sur place',add:'Ajouter',open:'Salon ouvert',closed:'Salon fermé',mins:'Minutes par coupe',list:'File d’attente',none:'Personne',rm:'Retirer',demo:'Version démo : les données restent sur cet appareil.'}};
-const KEY='dawri',day=new Date().toDateString(),fresh={day,q:[],now:null,done:0,open:true,mins:20};
-const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.day===day)return d}catch(e){}return fresh};
+const {useState:S,useEffect:E,useRef,createElement}=React,h=htm.bind(createElement);
+const db=supabase.createClient(CONFIG.url,CONFIG.key),slug=new URLSearchParams(location.search).get('shop');
+let lang='en';try{lang=localStorage.getItem('dawri-lang')||'en'}catch(e){}
+document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
 let ac;const unlock=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}};
 document.addEventListener('pointerdown',unlock);document.addEventListener('click',unlock);
 function ring(){if(!ac||ac.state!=='running')return;[880,1109,1319,1760,1319,1760].forEach((f,i)=>{const w=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.18;w.type='square';w.frequency.value=f;g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.01,t+.17);w.connect(g);g.connect(ac.destination);w.start(t);w.stop(t+.18)})}
@@ -90,33 +87,40 @@ ${over&&h`<div class="row"><h3>${w.finished}</h3><button class="main" onClick=${
 :h`<div class="panel">${p.settings}</div>`}</div></div>`}
 const LANGS={en:'English',fr:'Français',ar:'العربية'};
 function Menu({lang,pick}){const [o,setO]=React.useState(false);return h`<header><b>✂ Dawri</b><button class="burger" aria-label="Menu" aria-expanded=${o} onClick=${()=>setO(true)}>☰</button></header>${o&&h`<div class="drawer"><button class="x" aria-label="Close" onClick=${()=>setO(false)}>✕</button>${Object.keys(LANGS).map(k=>h`<button key=${k} class=${k===lang?'on':''} onClick=${()=>{pick(k);setO(false)}}>${LANGS[k]}</button>`)}</div>`}`}
-function App(){
-const [db,setDb]=S(load),[lang,setLang]=S(()=>{try{const l=localStorage.getItem('dawri-lang');if(T[l])return l}catch(e){}return 'en'}),[view,setView]=S('c'),[name,setName]=S(''),[seat,setSeat]=S(null),[walk,setWalk]=S(''),[me,setMe]=S(()=>{try{return localStorage.getItem('dawri-me')}catch(e){return null}});
-const t=T[lang];
-E(()=>{try{localStorage.setItem('dawri-lang',lang)}catch(e){}document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr'},[lang]);
-E(()=>{const f=()=>setDb(load());addEventListener('storage',f);return()=>removeEventListener('storage',f)},[]);
-const save=fn=>{const n=fn(load()===fresh?db:load());setDb(n);try{localStorage.setItem(KEY,JSON.stringify(n))}catch(e){}};
-const remember=id=>{setMe(id);try{localStorage.setItem('dawri-me',id||'')}catch(e){}};
-const freeSeat=q=>[0,1,2,3,4,5,6,7].find(i=>!q.some(p=>p.seat===i));
-const [time,setT]=S(soon);
-const add=(n,s,walk,tm)=>{const id=Date.now().toString(36);save(d=>{const k=s!=null&&!d.q.some(p=>p.seat===s)?s:freeSeat(d.q);return k===undefined?d:{...d,n:(d.n||0)+1,q:[...d.q,{id,name:n,seat:k,walk,num:(d.n||0)+1,at:walk?Date.now():Math.max(Date.now(),+toDate(tm||soon()))}].sort((x,y)=>(x.at||0)-(y.at||0))}});return id};
-const idx=db.q.findIndex(p=>p.id===me),mine=db.now&&db.now.id===me,booked=idx>=0||mine||(db.late||[]).some(p=>p.id===me);
-const ahead=idx>=0?idx+(db.now?1:0):db.q.length+(db.now?1:0);
-const call=d=>{const p=d.q.find(x=>(x.at||0)<=Date.now()+180000);return{...d,now:p?{...p,arrive:p.at,at:Date.now(),arrived:!!p.walk}:null,q:d.q.filter(x=>x!==p)}};
-const next=()=>save(d=>call({...d,done:d.done+(d.now&&d.now.arrived?1:0),late:d.now&&!d.now.arrived?[...(d.late||[]),d.now]:d.late}));
-const here=()=>save(d=>({...d,now:d.now&&{...d.now,arrived:true}}));
-const front=id=>save(d=>{const p=(d.late||[]).find(x=>x.id===id);return p?{...d,late:d.late.filter(x=>x.id!==id),q:[{...p,at:0,seat:freeSeat(d.q)},...d.q]}:d});
-const [,tick]=S(0);E(()=>{const i=setInterval(()=>{const d=load();const c=d.now;let n=null;if(c&&c.arrived&&!c.start)n={...d,now:{...c,start:Date.now()}};else if(c&&c.arrived&&Date.now()>c.start+(d.mins+(c.extra||0)+2)*60000){n=call({...d,done:d.done+1});if(n.now)n.now.unconf=true}else if(c&&!c.arrived&&c.unconf&&Date.now()-c.at>600000)n={...d,now:{...c,unconf:false,at:Date.now()}};else if(c&&!c.arrived&&!c.unconf&&Date.now()-c.at>180000)n=call({...d,late:[...(d.late||[]),c]});if(n){setDb(n);try{localStorage.setItem(KEY,JSON.stringify(n))}catch(e){}}tick(x=>x+1)},1000);return()=>clearInterval(i)},[]);
-const late=(db.late||[]).some(p=>p.id===me),left=db.now&&!db.now.arrived?Math.max(0,Math.ceil(180-(Date.now()-db.now.at)/1000)):0;
-const remove=id=>save(d=>({...d,q:d.q.filter(p=>p.id!==id)}));
-const n=db.now,myc=mine?n:[...db.q,...(db.late||[])].find(x=>x.id===me),w=words(lang);
-const conv=(c,isLate)=>({id:c.id,num:c.num,name:c.name,time:hm(c.at||Date.now()),priority:c.at===0,late:isLate});
-return h`<${Head} lang=${lang} pick=${setLang}><span class="online">${w.online}</span><//>
-${view==='c'&&mine&&h`<${Alarm} key=${me+n.at} id=${me+n.at} title=${w.turn} hint=""/>`}
-<div class="tabs">${[['c',t.cust],['b',t.barber]].map(([k,l])=>h`<button key=${k} class=${view===k?'on':''} onClick=${()=>setView(k)}>${l}</button>`)}</div>
-${view==='c'?h`<${CustomerView} lang=${lang} shop="Dawri Salon" open=${db.open} status=${booked&&myc?(mine?'serving':late?'deferred':'waiting'):null} num=${myc&&myc.num} ahead=${ahead} wait=${ahead*db.mins} left=${mine&&!n.arrived?left:null} arrived=${mine&&n.arrived} onWay=${()=>{}} onHere=${()=>mine?here():front(me)} onCancel=${()=>{save(d=>({...d,q:d.q.filter(x=>x.id!==me),late:(d.late||[]).filter(x=>x.id!==me)}));remember(null)}} taken=${db.q.map(x=>x.seat)} onBook=${(nm,st,tm)=>remember(add(nm,st,false,tm))}/>`
-:h`<${BarberView} lang=${lang} shop="Dawri Salon" open=${db.open} done=${db.done} now=${n&&{num:n.num,name:n.name,time:hm(n.arrive||n.at),arrived:n.arrived,unconf:n.unconf,start:n.start,called:n.at,total:db.mins+(n.extra||0)}} queue=${[...db.q.map(c=>conv(c)),...(db.late||[]).map(c=>conv(c,true))]} onNext=${next} onSkip=${()=>save(d=>call(d))} onMore=${()=>save(d=>({...d,now:{...d.now,extra:(d.now.extra||0)+5}}))} onArrived=${here} onConfirm=${()=>save(d=>({...d,now:{...d.now,unconf:false,at:Date.now()}}))} onPriority=${id=>(db.late||[]).some(x=>x.id===id)?front(id):save(d=>({...d,q:[{...d.q.find(x=>x.id===id),at:0},...d.q.filter(x=>x.id!==id)]}))}
-settings=${h`<p>${t.mins}</p><input type="number" min="5" max="90" value=${db.mins} onChange=${e=>save(d=>({...d,mins:Math.max(1,+e.target.value||1)}))}/><button class="wide" onClick=${()=>save(d=>({...d,open:!d.open}))}>${db.open?w.open:w.closed}</button><button class="main" disabled=${db.q.length>=8} onClick=${()=>add('',null,true)}>${t.walk}</button>`}/>`}
-<p class="center">${t.demo}</p>`}
+const pick=l=>{try{localStorage.setItem('dawri-lang',l)}catch(e){}location.reload()};
+const EN={"Terminé ?":"Finished?","Temps restant":"Time left","Terminé":"Done","+5 minutes":"+5 minutes","Sans réponse, le suivant sera appelé à la fin du décompte.":"No answer: the next one is called when this countdown ends.","Appel automatique. Confirmer":"Called automatically. Confirm","Saisissez l’heure complète":"Enter both hour and minutes","est passé. Il est ":"has passed. It is now ",". Réservation pour aujourd’hui seulement.":". Booking is for today only.","Maintenant":"Now","Heure d’arrivée":"Your arrival time","Arrivée : ":"Arrival: ","Il est là":"Arrived","Choisissez une heure à venir aujourd’hui":"Choose a later time today","اسم (اختياري)":"","Nom (facultatif)":"Name (optional)","Prendre mon numéro":"Get my number","Votre tour vers ":"Your turn around ","J’arrive":"On my way","Je suis là":"I am here","Arrivé":"Arrived","Reporté":"Postponed","Priorité":"Give priority","Passer (reporter)":"Skip (postpone)","Reporté. Appuyez à votre arrivée pour passer après le client actuel.":"Postponed. Tap when you arrive to go next after the current customer.","C’est votre tour : 3 minutes":"Your turn: you have 3 minutes","Touchez l’écran pour activer le son":"Tap the screen to turn on sound","Échec : ": "Failed: ", "Salon introuvable": "Shop not found", "Ouvert": "Open", "Fermé": "Closed", "en attente": "waiting", "coiffés": "served", "min environ": "min approx.", "Sièges": "Chairs", "C’est votre tour !": "Your turn!", "Avant vous : ": "Ahead of you: ", "Annuler": "Cancel", "Votre nom": "Your name", "Réserver le siège choisi": "Book selected chair", "Bientôt votre tour": "Your turn is near", "Confirmez votre e-mail puis connectez-vous": "Confirm your email, then sign in", "Espace coiffeur": "Barber sign in", "Mot de passe": "Password", "Connexion": "Sign in", "Créer un compte (14 jours gratuits)": "Create account (14 days free)", "Nom du salon": "Shop name", "Créer le salon": "Create shop", "Abonnement jusqu’au ": "Subscription valid until ", "Renouveler": "Renew", "Abonnement expiré, réservations suspendues.": "Subscription expired, booking is paused.", "min": "min", "En cours : ": "Now: ", "Suivant": "Finish and call next", "Retirer": "Remove", "Client sur place": "Walk-in name", "Ajouter": "Add", "Minutes par coupe": "Minutes per cut", "Fermer": "Close shop", "Ouvrir": "Open shop", "Imprimez ce code pour le salon": "Print this code for your shop", "Déconnexion": "Sign out", "Dawri": "Dawri"};
+const L=(a,f)=>lang==='ar'?a:lang==='fr'?f:EN[f]||f;
+const err=r=>{if(r.error)alert(L('تعذّرت العملية: ','Échec : ')+r.error.message);return r};
+function usePoll(fn,deps){const [v,set]=S(),[bad,setBad]=S('');const load=async()=>{try{const r=await fn();if(r.error)setBad(r.error.message);else{setBad('');set(r.data)}}catch(e){setBad(String(e.message||e))}};E(()=>{load();const i=setInterval(load,3000);document.addEventListener('visibilitychange',load);return()=>{clearInterval(i);document.removeEventListener('visibilitychange',load)}},deps);return[v,load,bad]}
+const Stats=({a})=>h`<div class="stats">${a.map(([n,l])=>h`<div class="stat" key=${l}><b key=${n}>${n}</b><span>${l}</span></div>`)}</div>`;
+function Customer(){
+const key='ticket-'+slug;const [id,setId]=S(()=>localStorage.getItem(key)),[name,setN]=S(''),[device]=S(()=>{let v=localStorage.getItem('dawri-device');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('dawri-device',v)}return v}),[seat,setSeat]=S(null),told=useRef(false),tr=useRef();
+const [s,load,bad]=usePoll(()=>db.rpc('shop_state',{p_slug:slug,p_ticket:id}),[id]);
+const m=s&&s.mine,active=m&&['waiting','serving','deferred'].includes(m.status);
+E(()=>{if(active&&m.ahead<=1&&!told.current){told.current=true;navigator.vibrate&&navigator.vibrate(400);try{window.Notification&&Notification.permission==='granted'&&new Notification(L('اقترب دورك','Bientôt votre tour'))}catch(e){}}},[s]);
+if(s===undefined)return h`<p>${bad||'…'}</p>`;if(!s)return h`<p>404</p>`;
+const act=async(f,a)=>{err(await db.rpc(f,a));load()};
+return h`${m&&m.status==='serving'&&h`<${Alarm} key=${id+m.called} id=${id+m.called} title=${words(lang).turn} hint=""/>`}<${CustomerView} lang=${lang} shop=${s.name} open=${s.open} status=${active?m.status:null} num=${m&&m.num} ahead=${m&&m.ahead} wait=${m?m.ahead*s.mins:0} left=${m&&!m.arrived&&m.confirmed!==false?m.left:null} arrived=${m&&m.arrived} taken=${s.seats}
+onWay=${()=>act('customer_action',{p_ticket:id,p_action:'onway'})} onHere=${()=>act('customer_action',{p_ticket:id,p_action:'arrived'})} onCancel=${()=>act('cancel_ticket',{p_ticket:id})}
+onBook=${async(nm,st,tm)=>{const r=err(await db.rpc('book',{p_slug:slug,p_name:nm,p_device:device,p_seat:st,p_at:toDate(tm).toISOString()}));if(r.data){localStorage.setItem(key,r.data);setId(r.data)}load()}}/>`}
+function Auth(){const [email,setE]=S(''),[password,setW]=S('');
+const go=async up=>{const r=err(await db.auth[up?'signUp':'signInWithPassword']({email,password}));if(up&&!r.error&&!r.data.session)alert(L('أكّد بريدك الإلكتروني ثم ادخل','Confirmez votre e-mail puis connectez-vous'))};
+return h`<div class="box"><h2>${L('دخول الحلاق','Espace coiffeur')}</h2><input type="email" placeholder="Email" onChange=${e=>setE(e.target.value)}/><input type="password" placeholder=${L('كلمة السر','Mot de passe')} onChange=${e=>setW(e.target.value)}/><button class="main" onClick=${()=>go(false)}>${L('دخول','Connexion')}</button><button class="main" onClick=${()=>go(true)}>${L('إنشاء حساب (14 يوماً مجاناً)','Créer un compte (14 jours gratuits)')}</button></div>`}
+function Dashboard(){
+const [d,load,bad]=usePoll(async()=>{await db.rpc('barber_tick');const s=await db.from('shops').select('*').maybeSingle();if(s.error||!s.data)return{error:s.error,data:null};const day=new Date().toLocaleDateString('en-CA',{timeZone:s.data.tz});const t=await db.from('tickets').select('*').eq('day',day).order('sort_at');return{error:t.error,data:{shop:s.data,t:t.data,day}}},[]);
+const [name,setN]=S(''),[sl,setSl]=S(''),[walk,setW]=S(''),qr=useRef(),s=d&&d.shop,url=s&&location.origin+location.pathname+'?shop='+s.slug;
+E(()=>{if(url&&qr.current&&!qr.current.firstChild)new QRCode(qr.current,{text:url,width:180,height:180})});
+const run=async q=>{err(await q);load()};
+if(d===undefined)return h`<p>${bad||'…'}</p>`;
+if(!s)return h`<div class="box"><input placeholder=${L('اسم المحل','Nom du salon')} onChange=${e=>setN(e.target.value)}/><input dir="ltr" placeholder="salon-ali" onChange=${e=>setSl(e.target.value.toLowerCase())}/><button class="main" onClick=${()=>run(db.from('shops').insert({name,slug:sl}))}>${L('إنشاء المحل','Créer le salon')}</button></div>`;
+const now=d.t.find(t=>t.status==='serving'),list=d.t.filter(t=>t.status==='waiting'||t.status==='deferred'),free=[0,1,2,3,4,5,6,7].find(i=>!list.some(t=>t.status==='waiting'&&t.seat===i)),w=words(lang);
+const act=a=>run(db.rpc('barber_timer',{p_action:a}));
+return h`${bad&&h`<div class="box" role="alert">${bad}</div>`}<${BarberView} lang=${lang} shop=${s.name} open=${s.open} done=${d.t.filter(t=>t.status==='done').length}
+now=${now&&{num:now.num,name:now.name,time:hm(now.arrive_at||now.created_at),arrived:now.arrived,unconf:now.confirmed===false,start:now.started_at&&Date.parse(now.started_at),called:Date.parse(now.called_at),total:s.mins+now.extra}}
+queue=${list.map(t=>({id:t.id,num:t.num,name:t.name,time:hm(t.arrive_at||t.created_at),priority:Date.parse(t.sort_at)<Date.parse(t.arrive_at),late:t.status==='deferred'}))}
+onNext=${()=>run(db.rpc('call_next'))} onSkip=${async()=>{err(await db.from('tickets').update({status:'cancelled'}).eq('id',now.id));run(db.rpc('call_next'))}} onMore=${()=>act('more')} onConfirm=${()=>act('confirm')} onArrived=${()=>run(db.rpc('barber_action',{p_ticket:now.id,p_action:'arrived'}))} onPriority=${id=>run(db.rpc('barber_action',{p_ticket:id,p_action:'front'}))}
+settings=${h`<p>${L('الاشتراك صالح حتى ','Abonnement jusqu’au ')+s.paid_until} ${CONFIG.payLink&&h`<a href=${CONFIG.payLink}>${L('تجديد','Renouveler')}</a>`}</p><p>${L('دقائق لكل حلاقة','Minutes par coupe')}</p><input type="number" defaultValue=${s.mins} onBlur=${e=>run(db.from('shops').update({mins:+e.target.value}).eq('id',s.id))}/><button class="wide" onClick=${()=>run(db.from('shops').update({open:!s.open}).eq('id',s.id))}>${s.open?L('إغلاق المحل','Fermer'):L('فتح المحل','Ouvrir')}</button><button class="main" disabled=${free===undefined} onClick=${()=>run(db.rpc('book',{p_slug:s.slug,p_name:'',p_device:'',p_seat:free}))}>${L('إضافة زبون حاضر','Client sur place')}</button><div id="qr" ref=${qr}></div><a href=${url}>${url}</a><button class="wide" onClick=${()=>db.auth.signOut()}>${L('خروج','Déconnexion')}</button>`}/>`}
+function App(){const [u,setU]=S();E(()=>{db.auth.getSession().then(r=>setU(r.data.session));db.auth.onAuthStateChange((e,x)=>setU(x))},[]);
+return h`<${Head} lang=${lang} pick=${pick}><span class="online">${words(lang).online}</span><//>${slug?h`<${Customer}/>`:u===undefined?h`<p>…</p>`:u?h`<${Dashboard}/>`:h`<${Auth}/>`}`}
 ReactDOM.createRoot(document.getElementById('root')).render(h`<${App}/>`);
 </script></body></html>
